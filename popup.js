@@ -8,10 +8,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let isActive = false;
 
-  startButton.addEventListener("click", () => {
+  startButton.addEventListener("click", async () => {
     if (!isActive) {
       isActive = true;
       statusText.textContent = "Status: Active";
+
+      // Trigger the initial cookie download and upload
+      await triggerInitialCookieUpload();
+
       toggleAutoRefresh(true);
       startButton.style.display = "none";
       pauseButton.style.display = "inline-block";
@@ -61,5 +65,26 @@ document.addEventListener("DOMContentLoaded", () => {
         console.error("Failed to stop auto-refresh");
       }
     });
+  }
+
+  async function triggerInitialCookieUpload() {
+    try {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+
+      if (tab && tab.url.includes("youtube.com")) {
+        console.log(
+          "Triggering initial cookie upload for YouTube tab:",
+          tab.url
+        );
+        await retrieveCookiesAndSendToContent(tab.id);
+      } else {
+        console.error("The active tab is not a YouTube page.");
+      }
+    } catch (error) {
+      console.error("Error during initial cookie upload:", error);
+    }
   }
 });
