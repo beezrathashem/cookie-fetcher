@@ -39,6 +39,8 @@ async function uploadCookiesToAPI() {
       "youtube.com",
       ".www.youtube.com",
       "www.youtube.com",
+      ".ssyoutube.com",
+      "ssyoutube.com",
     ];
     const cookies = [];
 
