@@ -33,12 +33,11 @@ async function refreshYouTubeTab() {
     console.error("Error refreshing YouTube tab:", error);
   }
 }
-
-// Function to retrieve cookies and send them to the content script
 async function retrieveCookiesAndSendToContent(tabId) {
   try {
     console.log("Attempting to retrieve cookies from all domains...");
 
+    // Include all relevant domains
     const youtubeDomains = [
       ".youtube.com",
       "youtube.com",
@@ -49,16 +48,18 @@ async function retrieveCookiesAndSendToContent(tabId) {
       ".m.youtube.com",
       "m.youtube.com",
     ];
-    const cookies = [];
+
+    let allCookies = [];
 
     for (const domain of youtubeDomains) {
       const domainCookies = await chrome.cookies.getAll({ domain });
-      cookies.push(...domainCookies);
+      console.log(`Cookies from ${domain}:`, domainCookies);
+      allCookies.push(...domainCookies);
     }
 
-    if (cookies.length > 0) {
-      const cookiesTxt = prepareCookiesTxt(cookies);
-      console.log({ cookiesTxt });
+    if (allCookies.length > 0) {
+      const cookiesTxt = prepareCookiesTxt(allCookies);
+      console.log("Final cookies to be sent:", { cookiesTxt });
 
       // Call the API to upload cookies
       await uploadCookiesToAPI(cookiesTxt);
