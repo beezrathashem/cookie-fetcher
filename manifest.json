@@ -1,23 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Video Watcher",
+  "name": "YouTube Cookie Fetcher",
   "version": "1.0",
-  "permissions": [
-    "cookies",
-    "activeTab",
-    "scripting",
-    "alarms",
-    "storage",
-    "tabs",
-    "downloads"
-  ],
+  "permissions": ["cookies", "activeTab", "scripting", "alarms", "tabs"],
   "background": {
     "service_worker": "background.js"
   },
-  "host_permissions": ["<all_urls>"],
-  "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'"
-  },
+  "host_permissions": ["https://*.youtube.com/*", "http://*.youtube.com/*"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

@@ -1,26 +1,65 @@
 /** @format */
 
-// Get the button and status elements
-const toggleButton = document.getElementById("toggleButton");
-const statusText = document.getElementById("status");
+document.addEventListener("DOMContentLoaded", () => {
+  const startButton = document.getElementById("startButton");
+  const pauseButton = document.getElementById("pauseButton");
+  const stopButton = document.getElementById("stopButton");
+  const statusText = document.getElementById("status");
 
-// Function to update the status text
-function updateStatus(enabled) {
-  statusText.textContent = `Status: ${enabled ? "ON" : "OFF"}`;
-}
+  let isActive = false;
 
-// Add event listener to the button
-toggleButton.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ action: "toggleRefresh" }, (response) => {
-    if (response.success) {
-      updateStatus(response.enabled);
-    } else {
-      console.error("Failed to toggle auto-refresh");
+  startButton.addEventListener("click", () => {
+    if (!isActive) {
+      isActive = true;
+      statusText.textContent = "Status: Active";
+      toggleAutoRefresh(true);
+      startButton.style.display = "none";
+      pauseButton.style.display = "inline-block";
+      stopButton.style.display = "inline-block";
     }
   });
-});
 
-// Initialize the status text on popup load
-chrome.runtime.sendMessage({ action: "getStatus" }, (response) => {
-  updateStatus(response.enabled);
+  pauseButton.addEventListener("click", () => {
+    if (isActive) {
+      isActive = false;
+      statusText.textContent = "Status: Paused";
+      toggleAutoRefresh(false);
+      startButton.style.display = "inline-block";
+      pauseButton.style.display = "none";
+    }
+  });
+
+  stopButton.addEventListener("click", () => {
+    if (isActive) {
+      isActive = false;
+      statusText.textContent = "Status: Inactive";
+      stopAutoRefresh();
+      startButton.style.display = "inline-block";
+      pauseButton.style.display = "none";
+      stopButton.style.display = "none";
+    }
+  });
+
+  function toggleAutoRefresh(enable) {
+    chrome.runtime.sendMessage(
+      { action: "toggleRefresh", enable },
+      (response) => {
+        if (response.success) {
+          console.log("Auto-refresh toggled");
+        } else {
+          console.error("Failed to toggle auto-refresh");
+        }
+      }
+    );
+  }
+
+  function stopAutoRefresh() {
+    chrome.runtime.sendMessage({ action: "stopRefresh" }, (response) => {
+      if (response.success) {
+        console.log("Auto-refresh stopped");
+      } else {
+        console.error("Failed to stop auto-refresh");
+      }
+    });
+  }
 });
