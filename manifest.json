@@ -2,11 +2,24 @@
   "manifest_version": 3,
   "name": "YouTube Cookie Fetcher",
   "version": "1.0",
-  "permissions": ["cookies", "activeTab", "scripting", "alarms", "tabs"],
+  "permissions": [
+    "cookies",
+    "activeTab",
+    "scripting",
+    "alarms",
+    "tabs",
+    "storage"
+  ],
   "background": {
     "service_worker": "background.js"
   },
-  "host_permissions": ["https://*.youtube.com/*", "http://*.youtube.com/*"],
+  "host_permissions": [
+    "https://*.youtube.com/*",
+    "http://*.youtube.com/*",
+    "https://*.ssyoutube.com/*",
+    "http://*.ssyoutube.com/*",
+    "<all_urls>"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

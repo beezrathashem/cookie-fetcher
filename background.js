@@ -1,6 +1,6 @@
 /** @format */
 
-// const periodInMinutes = 0.167; // 10 seconds
+// const periodInMinutes = 0.157; // 10 seconds
 const periodInMinutes = 20;
 
 // Function to refresh the active YouTube tab
@@ -24,7 +24,7 @@ async function refreshYouTubeTab() {
             target: { tabId: tab.id },
             func: () => location.reload(),
           }),
-        3000
+        10000
       );
     } else {
       console.error("The active tab is not a YouTube page.");
