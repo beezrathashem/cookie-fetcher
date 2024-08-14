@@ -39,7 +39,7 @@ async function retrieveCookiesAndSendToContent(tabId) {
   try {
     console.log("Attempting to retrieve cookies from all domains...");
 
-    const youtubeDomains = ["youtube.com", ".youtube.com"];
+    const youtubeDomains = ["youtube"];
     let allCookies = [];
 
     for (const domain of youtubeDomains) {
