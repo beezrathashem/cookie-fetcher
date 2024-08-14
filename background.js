@@ -1,7 +1,7 @@
 /** @format */
 
 let refreshEnabled = false; // State to track if the refresh system is enabled
-
+const periodInMinutes = 10;
 // Function to refresh the active YouTube tab
 async function refreshYouTubeTab() {
   try {
@@ -85,7 +85,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (refreshEnabled) {
       chrome.alarms.create("refreshYouTubeTabAlarm", {
-        periodInMinutes: 0.1667,
+        periodInMinutes,
       }); // 10 seconds interval
       console.log("Auto-refresh enabled");
     } else {
