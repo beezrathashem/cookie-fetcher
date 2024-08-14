@@ -13,8 +13,17 @@ document.addEventListener("DOMContentLoaded", () => {
       isActive = true;
       statusText.textContent = "Status: Active";
 
-      // Trigger the initial cookie download and upload
-      await triggerInitialCookieUpload();
+      // Trigger the initial cookie download and upload by sending a message to background.js
+      chrome.runtime.sendMessage(
+        { action: "initialCookieUpload" },
+        (response) => {
+          if (response.success) {
+            console.log("Initial cookie upload triggered successfully.");
+          } else {
+            console.error("Failed to trigger initial cookie upload.");
+          }
+        }
+      );
 
       toggleAutoRefresh(true);
       startButton.style.display = "none";
@@ -65,26 +74,5 @@ document.addEventListener("DOMContentLoaded", () => {
         console.error("Failed to stop auto-refresh");
       }
     });
-  }
-
-  async function triggerInitialCookieUpload() {
-    try {
-      const [tab] = await chrome.tabs.query({
-        active: true,
-        currentWindow: true,
-      });
-
-      if (tab && tab.url.includes("youtube.com")) {
-        console.log(
-          "Triggering initial cookie upload for YouTube tab:",
-          tab.url
-        );
-        await retrieveCookiesAndSendToContent(tab.id);
-      } else {
-        console.error("The active tab is not a YouTube page.");
-      }
-    } catch (error) {
-      console.error("Error during initial cookie upload:", error);
-    }
   }
 });

@@ -119,7 +119,6 @@ async function uploadCookiesToAPI(cookiesTxt) {
   }
 }
 
-// Listener to start/stop the refresh process
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === "toggleRefresh") {
     if (message.enable) {
@@ -134,6 +133,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.alarms.clear("refreshYouTubeTabAlarm");
     console.log("Auto-refresh stopped");
     sendResponse({ success: true });
+  } else if (message.action === "initialCookieUpload") {
+    refreshYouTubeTab()
+      .then(() => {
+        sendResponse({ success: true });
+      })
+      .catch((error) => {
+        console.error("Failed to perform initial cookie upload:", error);
+        sendResponse({ success: false });
+      });
+    return true; // Required for asynchronous sendResponse
   }
   return true;
 });
