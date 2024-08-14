@@ -1,7 +1,7 @@
 /** @format */
 
 let refreshEnabled = false; // State to track if the refresh system is enabled
-const periodInMinutes = 0.1;
+const periodInMinutes = 0.7;
 // Function to refresh the active YouTube tab
 async function refreshYouTubeTab() {
   try {
