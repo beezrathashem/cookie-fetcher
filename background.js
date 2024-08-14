@@ -1,6 +1,7 @@
 /** @format */
 
-const periodInMinutes = 0.167; // 10 seconds
+// const periodInMinutes = 0.167; // 10 seconds
+const periodInMinutes = 30;
 
 // Function to refresh the active YouTube tab
 async function refreshYouTubeTab() {
