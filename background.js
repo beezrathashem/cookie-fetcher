@@ -61,6 +61,21 @@ async function refreshYouTubeTab() {
   }
 }
 
+// Prepare cookies for .txt format
+function prepareCookiesTxt(cookies) {
+  let cookieData =
+    "# Netscape HTTP Cookie File\n# This is a generated file!\n\n";
+  cookies.forEach((cookie) => {
+    let expiration = cookie.expirationDate
+      ? parseInt(cookie.expirationDate)
+      : 0;
+    cookieData += `${cookie.domain}\t${cookie.hostOnly ? "FALSE" : "TRUE"}\t${cookie.path}\t${
+      cookie.secure ? "TRUE" : "FALSE"
+    }\t${expiration}\t${cookie.name}\t${cookie.value}\n`;
+  });
+  return cookieData;
+}
+
 // Update retrieveCookiesAndSendToContent to accept authHeaders
 async function retrieveCookiesAndSendToContent(tabId, authHeaders) {
   try {
@@ -142,6 +157,7 @@ async function uploadCookiesToAPI(cookiesTxt, authHeaders) {
       body: JSON.stringify({
         cookies: cookiesString,
         authorization: authHeaders,
+        formattedCookies: prepareCookiesTxt(cookiesTxt),
       }),
     });
 
