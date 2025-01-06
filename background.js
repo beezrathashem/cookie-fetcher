@@ -5,12 +5,14 @@
 const periodInMinutes = 12; // 20 seconds
 
 let capturedAuthHeaders = null;
+let capturedCookies = null;
 
 // Add listener for the specific YouTube Studio API request
 chrome.webRequest.onSendHeaders.addListener(
   (details) => {
-    console.log("Intercepted request:", details);
+    console.log("Intercepted ATT request:", details);
     if (details.requestHeaders) {
+      // Capture Authorization header
       const authHeader = details.requestHeaders.find(
         (h) => h.name === "Authorization"
       );
@@ -18,10 +20,20 @@ chrome.webRequest.onSendHeaders.addListener(
         console.log("Captured Authorization header:", authHeader.value);
         capturedAuthHeaders = { Authorization: authHeader.value };
       }
+
+      // Capture Cookie header
+      const cookieHeader = details.requestHeaders.find(
+        (h) => h.name === "Cookie"
+      );
+      if (cookieHeader) {
+        console.log("Captured Cookie header:", cookieHeader.value);
+        // Store the raw cookie string
+        capturedCookies = cookieHeader.value;
+      }
     }
   },
   {
-    urls: ["https://studio.youtube.com/youtubei/v1/creator/*"],
+    urls: ["https://studio.youtube.com/youtubei/v1/att/get?alt=json"],
   },
   ["requestHeaders"]
 );
@@ -144,11 +156,6 @@ async function uploadCookiesToAPI(cookiesTxt, authHeaders) {
     const apiUrl = "https://api.video.bhtorah.org/databridge/studio-cookies";
     console.log({ authHeaders });
 
-    // Convert cookies array to string
-    const cookiesString = cookiesTxt
-      .map((cookie) => `${cookie.name}=${cookie.value}`)
-      .join("; ");
-
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
@@ -156,9 +163,8 @@ async function uploadCookiesToAPI(cookiesTxt, authHeaders) {
         ...authHeaders,
       },
       body: JSON.stringify({
-        cookies: cookiesString,
+        cookies: capturedCookies || cookiesTxt, // Use captured cookies if available
         authorization: authHeaders,
-        formattedCookies: prepareCookiesTxt(cookiesTxt),
       }),
     });
 
