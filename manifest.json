@@ -8,8 +8,7 @@
     "cookies",
     "alarms",
     "scripting",
-    "webRequest",
-    "webRequestBlocking"
+    "webRequest"
   ],
   "background": {
     "service_worker": "background.js"
