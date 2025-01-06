@@ -3,22 +3,21 @@
   "name": "YouTube Cookie Fetcher",
   "version": "1.0",
   "permissions": [
-    "cookies",
     "activeTab",
-    "scripting",
-    "alarms",
     "tabs",
-    "storage"
+    "cookies",
+    "alarms",
+    "scripting",
+    "webRequest",
+    "webRequestBlocking"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "host_permissions": [
-    "https://*.youtube.com/*",
-    "http://*.youtube.com/*",
-    "https://*.ssyoutube.com/*",
-    "http://*.ssyoutube.com/*",
-    "<all_urls>"
+    "*://*.youtube.com/*",
+    "https://studio.youtube.com/*",
+    "https://api.video.bhtorah.org/*"
   ],
   "action": {
     "default_popup": "popup.html",
