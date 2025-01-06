@@ -7,33 +7,41 @@ const periodInMinutes = 12; // 20 seconds
 let capturedAuthHeaders = null;
 let capturedCookies = null;
 
-// Add listener for the specific YouTube Studio API request
+// Add listeners for both endpoints
 chrome.webRequest.onSendHeaders.addListener(
   (details) => {
-    console.log("Intercepted ATT request:", details);
+    console.log("Intercepted request to:", details.url);
     if (details.requestHeaders) {
+      // Log all headers for debugging
+      console.log("All request headers:", details.requestHeaders);
+
       // Capture Authorization header
       const authHeader = details.requestHeaders.find(
-        (h) => h.name === "Authorization"
+        (h) => h.name.toLowerCase() === "authorization"
       );
       if (authHeader) {
-        console.log("Captured Authorization header:", authHeader.value);
-        capturedAuthHeaders = { Authorization: authHeader.value };
+        console.log("Found new Authorization header:", authHeader.value);
+        // Only update if we don't have one or if this is a SAPISIDHASH
+        if (!capturedAuthHeaders || authHeader.value.includes("SAPISIDHASH")) {
+          capturedAuthHeaders = { Authorization: authHeader.value };
+        }
       }
 
       // Capture Cookie header
       const cookieHeader = details.requestHeaders.find(
-        (h) => h.name === "Cookie"
+        (h) => h.name.toLowerCase() === "cookie"
       );
       if (cookieHeader) {
-        console.log("Captured Cookie header:", cookieHeader.value);
-        // Store the raw cookie string
+        console.log("Found new Cookie header:", cookieHeader.value);
         capturedCookies = cookieHeader.value;
       }
     }
   },
   {
-    urls: ["https://studio.youtube.com/youtubei/v1/att/get?alt=json"],
+    urls: [
+      "https://studio.youtube.com/youtubei/v1/att/get?alt=json",
+      "https://studio.youtube.com/youtubei/v1/creator/*",
+    ],
   },
   ["requestHeaders"]
 );
@@ -150,26 +158,35 @@ async function retrieveCookiesAndSendToContent(tabId, authHeaders) {
   }
 }
 
-// Update uploadCookiesToAPI to include auth headers
+// Update uploadCookiesToAPI to log more details
 async function uploadCookiesToAPI(cookiesTxt, authHeaders) {
   try {
     const apiUrl = "https://api.video.bhtorah.org/databridge/studio-cookies";
-    console.log({ authHeaders });
+
+    // Log what we're about to send
+    console.log("Preparing to send to API:", {
+      capturedAuthHeaders,
+      authHeaders,
+      capturedCookies: capturedCookies
+        ? capturedCookies.substring(0, 100) + "..."
+        : null,
+    });
 
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...authHeaders,
+        ...(capturedAuthHeaders || authHeaders),
       },
       body: JSON.stringify({
-        cookies: capturedCookies || cookiesTxt, // Use captured cookies if available
-        authorization: authHeaders,
+        cookies: capturedCookies || cookiesTxt,
+        authorization: capturedAuthHeaders || authHeaders,
       }),
     });
 
     if (response.ok) {
-      console.log("Cookies and authorization uploaded to API successfully");
+      const responseData = await response.json();
+      console.log("API Response:", responseData);
     } else {
       console.error(
         "Failed to upload cookies and authorization to API:",
