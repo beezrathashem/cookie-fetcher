@@ -2,7 +2,7 @@
 
 // const periodInMinutes = 0.157; // 10 seconds
 // const periodInMinutes = 0.333; // 20 seconds
-const periodInMinutes = 10; // 20 seconds
+const periodInMinutes = 12; // 20 seconds
 
 let capturedAuthHeaders = null;
 
