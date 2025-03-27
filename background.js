@@ -1,13 +1,24 @@
 /** @format */
 
 // const periodInMinutes = 0.157; // 10 seconds
-const periodInMinutes = 10;
+const periodInMinutes = 3;
 
-// Generate a unique application ID when the extension starts
-const appId = `cookie-fetcher-${Date.now()}-${Math.random()
-  .toString(36)
-  .substring(2, 10)}`;
-console.log(`Application started with ID: ${appId}`);
+// Initialize or retrieve the persistent app ID
+let appId;
+chrome.storage.local.get(["appId"], function (result) {
+  if (!result.appId) {
+    // Generate a new ID only if one doesn't exist
+    appId = `cookie-fetcher-${Date.now()}-${Math.random()
+      .toString(36)
+      .substring(2, 10)}`;
+    chrome.storage.local.set({ appId: appId }, function () {
+      console.log(`New application ID generated and stored: ${appId}`);
+    });
+  } else {
+    appId = result.appId;
+    console.log(`Retrieved existing application ID: ${appId}`);
+  }
+});
 
 // Function to refresh the active YouTube tab
 async function refreshYouTubeTab() {
