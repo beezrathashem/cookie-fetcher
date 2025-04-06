@@ -1,7 +1,7 @@
 /** @format */
 
-// const periodInMinutes = 0.157; // 10 seconds
-const periodInMinutes = 3;
+const periodInMinutes = 0.157; // 10 seconds
+// const periodInMinutes = 3;
 
 // Initialize or retrieve the persistent app ID
 let appId;
