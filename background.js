@@ -1,12 +1,18 @@
 /** @format */
 
-const periodInMinutes = 0.157; // 10 seconds
-// const periodInMinutes = 3;
+const periodInMinutes = 0.157; // 10 seconds - back to original timing
+// const periodInMinutes = 5; // 5 minutes - too slow
 
-// Initialize or retrieve the persistent app ID
+// Store dynamic values received from popup
 let appId;
-chrome.storage.local.get(["appId"], function (result) {
-  if (!result.appId) {
+let apiUrl;
+
+// Initialize or retrieve the persistent app ID and API URL
+chrome.storage.local.get(["appId", "apiUrl"], function (result) {
+  if (result.appId) {
+    appId = result.appId;
+    console.log(`Retrieved existing application ID: ${appId}`);
+  } else {
     // Generate a new ID only if one doesn't exist
     appId = `cookie-fetcher-${Date.now()}-${Math.random()
       .toString(36)
@@ -14,9 +20,17 @@ chrome.storage.local.get(["appId"], function (result) {
     chrome.storage.local.set({ appId: appId }, function () {
       console.log(`New application ID generated and stored: ${appId}`);
     });
+  }
+
+  if (result.apiUrl) {
+    apiUrl = result.apiUrl;
+    console.log(`Retrieved existing API URL: ${apiUrl}`);
   } else {
-    appId = result.appId;
-    console.log(`Retrieved existing application ID: ${appId}`);
+    // Set default API URL if none exists
+    apiUrl = "https://api.video.bhtorah.org/databridge/cookies";
+    chrome.storage.local.set({ apiUrl: apiUrl }, function () {
+      console.log(`Default API URL set: ${apiUrl}`);
+    });
   }
 });
 
@@ -50,6 +64,7 @@ async function refreshYouTubeTab() {
     console.error("Error refreshing YouTube tab:", error);
   }
 }
+
 async function retrieveCookiesAndSendToContent(tabId) {
   try {
     console.log("Attempting to retrieve cookies from all domains...");
@@ -130,7 +145,7 @@ function prepareCookiesTxt(cookies) {
 // Function to upload cookies to API
 async function uploadCookiesToAPI(cookiesTxt) {
   try {
-    const apiUrl = "https://api.video.bhtorah.org/databridge/cookies"; // Replace with your actual API endpoint
+    console.log(`Uploading cookies to: ${apiUrl} with App ID: ${appId}`);
 
     const response = await fetch(apiUrl, {
       method: "POST",
@@ -153,6 +168,23 @@ async function uploadCookiesToAPI(cookiesTxt) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === "toggleRefresh") {
+    // Store the API URL and App ID when enabling refresh
+    if (message.enable && message.apiUrl && message.appId) {
+      apiUrl = message.apiUrl;
+      appId = message.appId;
+      // Store both values persistently
+      chrome.storage.local.set(
+        {
+          appId: appId,
+          apiUrl: apiUrl,
+        },
+        function () {
+          console.log(`API URL set to: ${apiUrl}`);
+          console.log(`App ID set to: ${appId}`);
+        }
+      );
+    }
+
     if (message.enable) {
       chrome.alarms.create("refreshYouTubeTabAlarm", { periodInMinutes });
       console.log("Auto-refresh enabled");
@@ -166,6 +198,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log("Auto-refresh stopped");
     sendResponse({ success: true });
   } else if (message.action === "initialCookieUpload") {
+    // Store the API URL and App ID for initial upload
+    if (message.apiUrl && message.appId) {
+      apiUrl = message.apiUrl;
+      appId = message.appId;
+      // Store both values persistently
+      chrome.storage.local.set(
+        {
+          appId: appId,
+          apiUrl: apiUrl,
+        },
+        function () {
+          console.log(`API URL set to: ${apiUrl}`);
+          console.log(`App ID set to: ${appId}`);
+        }
+      );
+    }
+
     refreshYouTubeTab()
       .then(() => {
         sendResponse({ success: true });
