@@ -21,12 +21,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   startButton.addEventListener("click", async () => {
-    const apiUrl = apiUrlInput.value.trim();
+    const apiDomain = apiUrlInput.value.trim();
     const appId = appIdInput.value.trim();
 
     // Validate inputs
-    if (!apiUrl) {
-      alert("Please enter a valid API URL");
+    if (!apiDomain) {
+      alert("Please enter a valid API domain");
       return;
     }
 
@@ -37,25 +37,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Validate URL format
     try {
-      new URL(apiUrl);
+      new URL(apiDomain);
     } catch (e) {
-      alert("Please enter a valid URL format");
+      alert("Please enter a valid domain URL format");
       return;
     }
+
+    // Construct the full API URL by appending the endpoint
+    let apiUrl = apiDomain;
+    // Remove any trailing slash and the endpoint if accidentally included
+    apiUrl = apiUrl.replace(/\/+$/, "").replace(/\/databridge\/cookies$/, "");
+    // Add the endpoint
+    apiUrl += "/databridge/cookies";
 
     if (!isActive) {
       isActive = true;
       statusText.textContent = "Status: Active";
 
-      // Store the app ID and API URL for future use
+      // Store the app ID and API domain for future use
+      const domainForStorage = apiDomain
+        .replace(/\/+$/, "")
+        .replace(/\/databridge\/cookies$/, "");
       chrome.storage.local.set(
         {
           appId: appId,
-          apiUrl: apiUrl,
+          apiUrl: domainForStorage,
         },
         function () {
           console.log(`App ID stored: ${appId}`);
-          console.log(`API URL stored: ${apiUrl}`);
+          console.log(`API domain stored: ${domainForStorage}`);
+          console.log(`Full API URL will be: ${apiUrl}`);
         }
       );
 

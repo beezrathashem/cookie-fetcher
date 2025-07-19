@@ -60,17 +60,27 @@
         margin-top: 15px;
         font-weight: bold;
       }
+
+      .hint-text {
+        color: #666;
+        font-size: 11px;
+        margin-top: 3px;
+        font-style: italic;
+      }
     </style>
   </head>
   <body>
     <div class="input-group">
-      <label for="apiUrl">API URL:</label>
+      <label for="apiUrl">API Domain:</label>
       <input
         type="url"
         id="apiUrl"
-        placeholder="https://api.example.com/cookies"
-        value="https://api.video.bhtorah.org/databridge/cookies"
+        placeholder="https://api.example.com"
+        value="https://api.video.bhtorah.org"
       />
+      <div class="hint-text">
+        Will automatically append: /databridge/cookies
+      </div>
     </div>
 
     <div class="input-group">

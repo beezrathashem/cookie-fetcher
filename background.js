@@ -23,13 +23,22 @@ chrome.storage.local.get(["appId", "apiUrl"], function (result) {
   }
 
   if (result.apiUrl) {
-    apiUrl = result.apiUrl;
-    console.log(`Retrieved existing API URL: ${apiUrl}`);
+    // Convert stored domain to full API URL
+    let storedDomain = result.apiUrl;
+    // Remove any trailing slash and endpoint if accidentally stored
+    storedDomain = storedDomain
+      .replace(/\/+$/, "")
+      .replace(/\/databridge\/cookies$/, "");
+    apiUrl = storedDomain + "/databridge/cookies";
+    console.log(`Retrieved existing API domain: ${storedDomain}`);
+    console.log(`Full API URL: ${apiUrl}`);
   } else {
-    // Set default API URL if none exists
-    apiUrl = "https://api.video.bhtorah.org/databridge/cookies";
-    chrome.storage.local.set({ apiUrl: apiUrl }, function () {
-      console.log(`Default API URL set: ${apiUrl}`);
+    // Set default API domain if none exists
+    const defaultDomain = "https://api.video.bhtorah.org";
+    apiUrl = defaultDomain + "/databridge/cookies";
+    chrome.storage.local.set({ apiUrl: defaultDomain }, function () {
+      console.log(`Default API domain set: ${defaultDomain}`);
+      console.log(`Full API URL will be: ${apiUrl}`);
     });
   }
 });
@@ -170,17 +179,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === "toggleRefresh") {
     // Store the API URL and App ID when enabling refresh
     if (message.enable && message.apiUrl && message.appId) {
-      apiUrl = message.apiUrl;
+      apiUrl = message.apiUrl; // This is already the full URL from popup.js
       appId = message.appId;
+      // Extract domain for storage (remove the endpoint part)
+      const domainForStorage = message.apiUrl.replace(
+        /\/databridge\/cookies$/,
+        ""
+      );
       // Store both values persistently
       chrome.storage.local.set(
         {
           appId: appId,
-          apiUrl: apiUrl,
+          apiUrl: domainForStorage,
         },
         function () {
           console.log(`API URL set to: ${apiUrl}`);
           console.log(`App ID set to: ${appId}`);
+          console.log(`Domain stored: ${domainForStorage}`);
         }
       );
     }
@@ -200,17 +215,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   } else if (message.action === "initialCookieUpload") {
     // Store the API URL and App ID for initial upload
     if (message.apiUrl && message.appId) {
-      apiUrl = message.apiUrl;
+      apiUrl = message.apiUrl; // This is already the full URL from popup.js
       appId = message.appId;
+      // Extract domain for storage (remove the endpoint part)
+      const domainForStorage = message.apiUrl.replace(
+        /\/databridge\/cookies$/,
+        ""
+      );
       // Store both values persistently
       chrome.storage.local.set(
         {
           appId: appId,
-          apiUrl: apiUrl,
+          apiUrl: domainForStorage,
         },
         function () {
           console.log(`API URL set to: ${apiUrl}`);
           console.log(`App ID set to: ${appId}`);
+          console.log(`Domain stored: ${domainForStorage}`);
         }
       );
     }
