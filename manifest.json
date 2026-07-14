@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Cookie Fetcher",
-  "version": "1.0",
+  "version": "1.3",
   "permissions": [
     "cookies",
     "activeTab",
@@ -18,6 +18,8 @@
     "http://*.youtube.com/*",
     "https://*.ssyoutube.com/*",
     "http://*.ssyoutube.com/*",
+    "https://api.video.bhtorah.org/*",
+    "https://kiruv-api-video-73980d1b7b27.herokuapp.com/*",
     "<all_urls>"
   ],
   "action": {

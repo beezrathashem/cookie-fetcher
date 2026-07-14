@@ -50,6 +50,29 @@ document.addEventListener("DOMContentLoaded", () => {
     // Add the endpoint
     apiUrl += "/databridge/cookies";
 
+    // Request host access on user gesture (required for MV3 fetch to API).
+    try {
+      const { origin } = new URL(apiUrl);
+      const originPattern = `${origin}/*`;
+      const hasPermission = await chrome.permissions.contains({
+        origins: [originPattern],
+      });
+      if (!hasPermission) {
+        const granted = await chrome.permissions.request({
+          origins: [originPattern],
+        });
+        if (!granted) {
+          alert(
+            `Permission denied for ${origin}. Allow site access for the API domain and try again.`
+          );
+          return;
+        }
+      }
+    } catch (e) {
+      alert(`Could not verify API host permission: ${e.message || e}`);
+      return;
+    }
+
     if (!isActive) {
       isActive = true;
       statusText.textContent = "Status: Active";

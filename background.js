@@ -3,6 +3,9 @@
 const periodInMinutes = 0.157; // 10 seconds - back to original timing
 // const periodInMinutes = 5; // 5 minutes - too slow
 
+const DEFAULT_API_DOMAIN = "https://api.video.bhtorah.org";
+const MAX_UPLOAD_RETRIES = 2;
+
 // Store dynamic values received from popup
 let appId;
 let apiUrl;
@@ -29,15 +32,20 @@ chrome.storage.local.get(["appId", "apiUrl"], function (result) {
     storedDomain = storedDomain
       .replace(/\/+$/, "")
       .replace(/\/databridge\/cookies$/, "");
+    // Migrate away from raw Heroku hostname (wrong default from earlier debugging)
+    if (storedDomain.includes("herokuapp.com")) {
+      storedDomain = DEFAULT_API_DOMAIN;
+      chrome.storage.local.set({ apiUrl: storedDomain });
+      console.log(`Migrated stored API domain off Heroku → ${storedDomain}`);
+    }
     apiUrl = storedDomain + "/databridge/cookies";
     console.log(`Retrieved existing API domain: ${storedDomain}`);
     console.log(`Full API URL: ${apiUrl}`);
   } else {
     // Set default API domain if none exists
-    const defaultDomain = "https://api.video.bhtorah.org";
-    apiUrl = defaultDomain + "/databridge/cookies";
-    chrome.storage.local.set({ apiUrl: defaultDomain }, function () {
-      console.log(`Default API domain set: ${defaultDomain}`);
+    apiUrl = DEFAULT_API_DOMAIN + "/databridge/cookies";
+    chrome.storage.local.set({ apiUrl: DEFAULT_API_DOMAIN }, function () {
+      console.log(`Default API domain set: ${DEFAULT_API_DOMAIN}`);
       console.log(`Full API URL will be: ${apiUrl}`);
     });
   }
@@ -151,28 +159,88 @@ function prepareCookiesTxt(cookies) {
   return cookieData;
 }
 
+function ensureApiConfig() {
+  if (!appId) {
+    appId = `cookie-fetcher-${Date.now()}-${Math.random()
+      .toString(36)
+      .substring(2, 10)}`;
+  }
+  if (!apiUrl) {
+    apiUrl = `${DEFAULT_API_DOMAIN}/databridge/cookies`;
+  }
+}
+
+async function ensureHostAccess(targetUrl) {
+  let originPattern;
+  try {
+    const { origin } = new URL(targetUrl);
+    originPattern = `${origin}/*`;
+  } catch {
+    throw new Error(`Invalid API URL: ${targetUrl}`);
+  }
+
+  // permissions.request() requires a user gesture — only check here.
+  // Popup requests access on Start; if Site access is restricted, fail clearly.
+  const hasPermission = await chrome.permissions.contains({
+    origins: [originPattern],
+  });
+
+  if (!hasPermission) {
+    throw new Error(
+      `Host permission missing for ${originPattern}. Open the extension popup and click Start, or in chrome://extensions set Site access to allow that origin.`
+    );
+  }
+}
+
 // Function to upload cookies to API
 async function uploadCookiesToAPI(cookiesTxt) {
-  try {
-    console.log(`Uploading cookies to: ${apiUrl} with App ID: ${appId}`);
+  ensureApiConfig();
 
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-App-ID": appId,
-      },
-      body: JSON.stringify({ cookies: cookiesTxt }),
-    });
+  const payload = JSON.stringify({ cookies: cookiesTxt });
+  let lastError;
 
-    if (response.ok) {
-      console.log("Cookies uploaded to API successfully");
-    } else {
-      console.error("Failed to upload cookies to API:", response.statusText);
+  for (let attempt = 1; attempt <= MAX_UPLOAD_RETRIES; attempt++) {
+    try {
+      console.log(
+        `Uploading cookies to: ${apiUrl} with App ID: ${appId} (retry ${attempt}/${MAX_UPLOAD_RETRIES})`
+      );
+
+      await ensureHostAccess(apiUrl);
+
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-App-ID": appId,
+        },
+        body: payload,
+      });
+
+      if (response.ok) {
+        console.log(
+          `Cookies uploaded to API successfully (status=${response.status})`
+        );
+        return;
+      }
+
+      const responseText = await response.text().catch(() => "");
+      lastError = new Error(
+        `HTTP ${response.status} ${response.statusText}${
+          responseText ? `: ${responseText.slice(0, 200)}` : ""
+        }`
+      );
+      console.error("Failed to upload cookies to API:", lastError.message);
+    } catch (error) {
+      lastError = error;
+      console.error("Error uploading cookies to API:", error);
     }
-  } catch (error) {
-    console.error("Error uploading cookies to API:", error);
+
+    if (attempt < MAX_UPLOAD_RETRIES) {
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
   }
+
+  throw lastError || new Error("Cookie upload failed");
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
