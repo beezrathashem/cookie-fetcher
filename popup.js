@@ -11,12 +11,22 @@ document.addEventListener("DOMContentLoaded", () => {
   let isActive = false;
 
   // Load existing app ID and API URL from storage if available
-  chrome.storage.local.get(["appId", "apiUrl"], function (result) {
+  chrome.storage.local.get(["appId", "apiUrl", "autoRefresh"], function (result) {
     if (result.appId) {
       appIdInput.value = result.appId;
     }
     if (result.apiUrl) {
       apiUrlInput.value = result.apiUrl;
+    }
+    // Reopening the popup used to show Inactive even while running.
+    if (result.autoRefresh) {
+      isActive = true;
+      statusText.textContent = "Status: Active";
+      startButton.style.display = "none";
+      pauseButton.style.display = "inline-block";
+      stopButton.style.display = "inline-block";
+      apiUrlInput.disabled = true;
+      appIdInput.disabled = true;
     }
   });
 
