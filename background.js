@@ -51,95 +51,93 @@ chrome.storage.local.get(["appId", "apiUrl"], function (result) {
   }
 });
 
-// Function to refresh the active YouTube tab
+const ALARM = "refreshYouTubeTabAlarm";
+
+// Uploading stops being silent: green ON while uploads succeed, red ! when not.
+function setBadge(ok, detail) {
+  chrome.action.setBadgeText({ text: ok ? "ON" : "!" });
+  chrome.action.setBadgeBackgroundColor({ color: ok ? "#4caf50" : "#f44336" });
+  chrome.action.setTitle({ title: `YouTube Cookie Fetcher: ${detail}` });
+}
+
+// The extension reloads its own pinned YouTube tab, so uploads no longer depend
+// on which tab or window is in front, and tabs someone is using are left alone.
+async function getRefreshTab() {
+  const { refreshTabId } = await chrome.storage.session.get("refreshTabId");
+  if (refreshTabId !== undefined) {
+    const tab = await chrome.tabs.get(refreshTabId).catch(() => null);
+    if (tab) return { tab, created: false };
+  }
+  // After a Chrome restart tab ids change; reuse the restored pinned tab.
+  const pinned = await chrome.tabs.query({
+    url: "https://www.youtube.com/*",
+    pinned: true,
+  });
+  const tab =
+    pinned[0] ||
+    (await chrome.tabs.create({
+      url: "https://www.youtube.com/",
+      active: false,
+      pinned: true,
+    }));
+  await chrome.storage.session.set({ refreshTabId: tab.id });
+  return { tab, created: !pinned[0] };
+}
+
+let refreshing = false;
+
 async function refreshYouTubeTab() {
+  if (refreshing) return;
+  refreshing = true;
   try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-
-    if (tab && tab.url.includes("youtube.com")) {
-      console.log("Refreshing YouTube tab:", tab.url);
-
-      // Retrieve cookies and send them to the content script
-      await retrieveCookiesAndSendToContent(tab.id);
-
-      // Refresh the page after a 3-second delay
-      setTimeout(
-        () =>
-          chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            func: () => location.reload(),
-          }),
-        10000
-      );
-    } else {
-      console.error("The active tab is not a YouTube page.");
+    // Upload first: it must work even if the tab cannot be opened or reloaded.
+    let uploadError;
+    try {
+      await uploadCurrentCookies();
+      setBadge(true, `last upload ${new Date().toLocaleString()}`);
+    } catch (error) {
+      uploadError = error;
+      console.error("Cookie upload failed:", error);
+      setBadge(false, error.message);
     }
-  } catch (error) {
-    console.error("Error refreshing YouTube tab:", error);
+
+    // Reloading keeps the session rotating; the next run uploads the result.
+    try {
+      const { tab, created } = await getRefreshTab();
+      if (!created) await chrome.tabs.reload(tab.id);
+    } catch (error) {
+      console.error("Could not reload the YouTube tab:", error);
+    }
+
+    if (uploadError) throw uploadError;
+  } finally {
+    refreshing = false;
   }
 }
 
-async function retrieveCookiesAndSendToContent(tabId) {
-  try {
-    console.log("Attempting to retrieve cookies from all domains...");
+async function uploadCurrentCookies() {
+  const youtubeDomains = [
+    ".youtube.com",
+    "youtube.com",
+    ".www.youtube.com",
+    "www.youtube.com",
+    ".ssyoutube.com",
+    "ssyoutube.com",
+    ".m.youtube.com",
+    "m.youtube.com",
+  ];
 
-    // Include all relevant domains
-    const youtubeDomains = [
-      ".youtube.com",
-      "youtube.com",
-      ".www.youtube.com",
-      "www.youtube.com",
-      ".ssyoutube.com",
-      "ssyoutube.com",
-      ".m.youtube.com",
-      "m.youtube.com",
-    ];
-
-    let allCookies = [];
-
-    for (const domain of youtubeDomains) {
-      const domainCookies = await chrome.cookies.getAll({ domain });
-      console.log(`Cookies from ${domain}:`, domainCookies);
-      allCookies.push(...domainCookies);
-    }
-
-    if (allCookies.length > 0) {
-      const cookiesTxt = prepareCookiesTxt(allCookies);
-      console.log("Final cookies to be sent:", { cookiesTxt });
-
-      // Call the API to upload cookies
-      await uploadCookiesToAPI(cookiesTxt);
-
-      // Send the message to the content script (if needed)
-      chrome.tabs.get(tabId, (tab) => {
-        if (chrome.runtime.lastError || !tab) {
-          console.error("Could not get tab information or tab was closed.");
-        } else {
-          chrome.tabs.sendMessage(
-            tabId,
-            { action: "uploadCookies", cookiesTxt },
-            (response) => {
-              if (chrome.runtime.lastError) {
-                console.error(
-                  "Could not send message to content script:",
-                  chrome.runtime.lastError
-                );
-              } else {
-                console.log("Message sent successfully to content script.");
-              }
-            }
-          );
-        }
-      });
-    } else {
-      console.error("No YouTube-related cookies found.");
-    }
-  } catch (error) {
-    console.error("Error retrieving cookies:", error);
+  const allCookies = [];
+  for (const domain of youtubeDomains) {
+    allCookies.push(...(await chrome.cookies.getAll({ domain })));
   }
+
+  // Signed out: don't replace the server's cookies with anonymous ones.
+  if (!allCookies.some((cookie) => cookie.name === "LOGIN_INFO")) {
+    throw new Error("YouTube is signed out in this Chrome profile");
+  }
+
+  await uploadCookiesToAPI(prepareCookiesTxt(allCookies));
 }
 
 // Prepare cookies for .txt format
@@ -159,14 +157,17 @@ function prepareCookiesTxt(cookies) {
   return cookieData;
 }
 
-function ensureApiConfig() {
+// An alarm can wake the worker before the storage read at the top finishes.
+// Read storage here too, so it never uploads under a new random app ID.
+async function ensureApiConfig() {
+  if (appId && apiUrl) return;
+  const stored = await chrome.storage.local.get(["appId", "apiUrl"]);
   if (!appId) {
-    appId = `cookie-fetcher-${Date.now()}-${Math.random()
-      .toString(36)
-      .substring(2, 10)}`;
+    if (!stored.appId) throw new Error("No App ID yet: open the popup and click Start");
+    appId = stored.appId;
   }
   if (!apiUrl) {
-    apiUrl = `${DEFAULT_API_DOMAIN}/databridge/cookies`;
+    apiUrl = `${stored.apiUrl || DEFAULT_API_DOMAIN}/databridge/cookies`;
   }
 }
 
@@ -194,7 +195,7 @@ async function ensureHostAccess(targetUrl) {
 
 // Function to upload cookies to API
 async function uploadCookiesToAPI(cookiesTxt) {
-  ensureApiConfig();
+  await ensureApiConfig();
 
   const payload = JSON.stringify({ cookies: cookiesTxt });
   let lastError;
@@ -269,15 +270,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.enable) {
-      chrome.alarms.create("refreshYouTubeTabAlarm", { periodInMinutes });
+      chrome.storage.local.set({ autoRefresh: true });
+      chrome.alarms.create(ALARM, { periodInMinutes });
       console.log("Auto-refresh enabled");
     } else {
-      chrome.alarms.clear("refreshYouTubeTabAlarm");
+      stopAutoRefresh();
       console.log("Auto-refresh disabled");
     }
     sendResponse({ success: true });
   } else if (message.action === "stopRefresh") {
-    chrome.alarms.clear("refreshYouTubeTabAlarm");
+    stopAutoRefresh();
     console.log("Auto-refresh stopped");
     sendResponse({ success: true });
   } else if (message.action === "initialCookieUpload") {
@@ -317,9 +319,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
+function stopAutoRefresh() {
+  chrome.storage.local.set({ autoRefresh: false });
+  chrome.alarms.clear(ALARM);
+  chrome.action.setBadgeText({ text: "" });
+}
+
+// Chrome can drop alarms on restart or extension reload; put ours back.
+async function resumeAutoRefresh() {
+  const { autoRefresh } = await chrome.storage.local.get("autoRefresh");
+  if (autoRefresh && !(await chrome.alarms.get(ALARM))) {
+    chrome.alarms.create(ALARM, { periodInMinutes });
+  }
+}
+chrome.runtime.onStartup.addListener(resumeAutoRefresh);
+chrome.runtime.onInstalled.addListener(resumeAutoRefresh);
+
 // Alarm listener to trigger the refresh
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "refreshYouTubeTabAlarm") {
-    refreshYouTubeTab();
+  if (alarm.name === ALARM) {
+    refreshYouTubeTab().catch(() => {}); // already logged and on the badge
   }
 });
